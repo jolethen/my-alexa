@@ -37,6 +37,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
 
     .badge {
@@ -46,6 +47,9 @@
       padding: 6px 12px;
       border-radius: 999px;
       border: 1px solid rgba(255,255,255,0.08);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .icon-btn {
@@ -56,6 +60,7 @@
       border-radius: 12px;
       font-size: 0.85rem;
       cursor: pointer;
+      flex-shrink: 0;
     }
 
     main {
@@ -70,7 +75,6 @@
       text-align: center;
     }
 
-    /* Glowing Alexa-style Orb */
     .orb-wrap {
       position: relative;
       width: 180px;
@@ -181,7 +185,6 @@
       color: #fff;
     }
 
-    /* Settings Modal */
     .modal {
       position: fixed;
       inset: 0;
@@ -226,6 +229,12 @@
       font-size: 0.92rem;
       outline: none;
     }
+
+    .hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
   </style>
 </head>
 <body>
@@ -256,9 +265,14 @@
       <label>
         AI Provider
         <select id="providerInput">
-          <option value="groq">Groq Cloud (Free & Fast)</option>
+          <option value="groq">Groq Cloud</option>
           <option value="gemini">Google Gemini (AI Studio)</option>
         </select>
+      </label>
+      <label>
+        Groq Model ID
+        <input type="text" id="groqModelInput" placeholder="openai/gpt-oss-20b" />
+        <span class="hint">Defaults to openai/gpt-oss-20b. Also supports openai/gpt-oss-120b or qwen/qwen3.8-27b.</span>
       </label>
       <label>
         API Key (saved only in your browser)
@@ -270,13 +284,15 @@
       </label>
       <div style="display:flex; gap:10px; margin-top:6px;">
         <button class="btn" id="saveSettings">Save</button>
-        <button class="btn secondary" id="closeSettings">Cancel</button>
+        <button class="btn secondary" id="clearKeyBtn" type="button">Clear Key</button>
+        <button class="btn secondary" id="closeSettings" type="button">Cancel</button>
       </div>
     </div>
   </div>
 
   <script>
-    // ---- DOM ----
+    const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b'; //
+
     const orb = document.getElementById('orb');
     const statusEl = document.getElementById('status');
     const transcriptEl = document.getElementById('transcript');
@@ -288,29 +304,36 @@
     const modal = document.getElementById('settingsModal');
     const openSettings = document.getElementById('openSettings');
     const closeSettings = document.getElementById('closeSettings');
+    const clearKeyBtn = document.getElementById('clearKeyBtn');
     const saveSettings = document.getElementById('saveSettings');
     const providerInput = document.getElementById('providerInput');
+    const groqModelInput = document.getElementById('groqModelInput');
     const apiKeyInput = document.getElementById('apiKeyInput');
     const wakeWordInput = document.getElementById('wakeWordInput');
 
-    // ---- Config in localStorage ----
+    const savedProvider = localStorage.getItem('ai_provider') || 'groq';
+    const savedModel = localStorage.getItem('ai_groq_model') || DEFAULT_GROQ_MODEL;
     let config = {
-      provider: localStorage.getItem('ai_provider') || 'groq',
+      provider: savedProvider,
+      groqModel: savedModel === 'llama-3.1-8b-instant' ? DEFAULT_GROQ_MODEL : savedModel,
       apiKey: localStorage.getItem('ai_api_key') || '',
       wakeWord: (localStorage.getItem('ai_wake_word') || 'jarvis').toLowerCase().trim()
     };
 
+    function syncGroqModelField() {
+      groqModelInput.disabled = providerInput.value !== 'groq';
+    }
+
     function refreshBadge() {
-      wakeBadge.textContent = `Wake word: "${config.wakeWord}"`;
+      wakeBadge.textContent = `Wake word: "${config.wakeWord}" · ${config.provider === 'groq' ? config.groqModel : 'gemini-2.5-flash'}`;
     }
     refreshBadge();
 
-    // ---- State ----
     let recognition = null;
     let isRunning = false;
     let isSpeaking = false;
     let isThinking = false;
-    let forceNextCommand = false; // true when user taps the orb
+    let forceNextCommand = false;
     let wakeLock = null;
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -320,7 +343,6 @@
       if (statusText) statusEl.textContent = statusText;
     }
 
-    // ---- Screen Wake Lock ----
     async function requestWakeLock() {
       try {
         if ('wakeLock' in navigator) {
@@ -329,13 +351,11 @@
       } catch (_) {}
     }
 
-    // ---- Speech Synthesis (Voice Output) ----
     function speak(text) {
       window.speechSynthesis.cancel();
       isSpeaking = true;
       setVisualState('speaking', 'Speaking...');
 
-      // Pause mic while speaking so it doesn't hear itself
       if (recognition && isRunning) {
         try { recognition.stop(); } catch (_) {}
       }
@@ -358,7 +378,6 @@
       window.speechSynthesis.speak(utter);
     }
 
-    // ---- LLM Request (Groq or Gemini) ----
     async function askAI(prompt) {
       if (!config.apiKey) {
         modal.classList.add('open');
@@ -370,6 +389,7 @@
 
       try {
         if (config.provider === 'groq') {
+          const model = (config.groqModel || DEFAULT_GROQ_MODEL).trim();
           const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
             method: 'POST',
             headers: {
@@ -377,7 +397,7 @@
               'Authorization': `Bearer ${config.apiKey}`
             },
             body: JSON.stringify({
-              model: 'llama-3.1-8b-instant',
+              model,
               messages: [
                 {
                   role: 'system',
@@ -389,10 +409,12 @@
             })
           });
           const data = await res.json();
-          if (data.error) throw new Error(data.error.message);
+          if (!res.ok || data.error) {
+            throw new Error(data?.error?.message || `HTTP ${res.status}`);
+          }
           return data.choices[0].message.content.trim();
         } else {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${config.apiKey}`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(config.apiKey)}`;
           const res = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -404,7 +426,9 @@
             })
           });
           const data = await res.json();
-          if (data.error) throw new Error(data.error.message);
+          if (!res.ok || data.error) {
+            throw new Error(data?.error?.message || `HTTP ${res.status}`);
+          }
           return data.candidates[0].content.parts[0].text.trim();
         }
       } catch (err) {
@@ -414,7 +438,6 @@
       }
     }
 
-    // ---- Speech Recognition (Ears) ----
     function initRecognition() {
       if (!SpeechRecognition) {
         statusEl.textContent = 'Browser does not support Speech Recognition (use Chrome).';
@@ -439,7 +462,6 @@
 
         transcriptEl.textContent = `"${text}"`;
 
-        // Check if triggered by wake word OR manual orb tap
         let query = null;
         if (forceNextCommand) {
           forceNextCommand = false;
@@ -463,7 +485,6 @@
       };
 
       rec.onend = () => {
-        // Auto-restart continuous listening unless paused or speaking
         if (isRunning && !isSpeaking && !isThinking) {
           setTimeout(() => startRecognitionLoop(), 250);
         }
@@ -487,7 +508,6 @@
       try { recognition.start(); } catch (_) {}
     }
 
-    // ---- Controls ----
     toggleBtn.addEventListener('click', async () => {
       if (!isRunning) {
         if (!config.apiKey) {
@@ -527,22 +547,33 @@
       else setVisualState('', 'Paused');
     });
 
-    // Settings Modal
+    providerInput.addEventListener('change', syncGroqModelField);
+
     openSettings.addEventListener('click', () => {
       providerInput.value = config.provider;
+      groqModelInput.value = config.groqModel;
       apiKeyInput.value = config.apiKey;
       wakeWordInput.value = config.wakeWord;
+      syncGroqModelField();
       modal.classList.add('open');
+    });
+
+    clearKeyBtn.addEventListener('click', () => {
+      apiKeyInput.value = '';
+      config.apiKey = '';
+      localStorage.removeItem('ai_api_key');
     });
 
     closeSettings.addEventListener('click', () => modal.classList.remove('open'));
 
     saveSettings.addEventListener('click', () => {
       config.provider = providerInput.value;
+      config.groqModel = (groqModelInput.value.trim() || DEFAULT_GROQ_MODEL);
       config.apiKey = apiKeyInput.value.trim();
       config.wakeWord = (wakeWordInput.value.trim() || 'jarvis').toLowerCase();
 
       localStorage.setItem('ai_provider', config.provider);
+      localStorage.setItem('ai_groq_model', config.groqModel);
       localStorage.setItem('ai_api_key', config.apiKey);
       localStorage.setItem('ai_wake_word', config.wakeWord);
 
