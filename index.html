@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090d16" />
+  <title>My Assistant</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #121a2b;
+      --accent: #00d2ff;
+      --accent-active: #00ff9d;
+      --text: #f0f4f8;
+      --muted: #8a99ad;
+      --danger: #ff4f6d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px;
+      overflow: hidden;
+    }
+
+    header {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--surface);
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .icon-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      width: 100%;
+      max-width: 480px;
+      flex: 1;
+      justify-content: center;
+      text-align: center;
+    }
+
+    /* Glowing Alexa-style Orb */
+    .orb-wrap {
+      position: relative;
+      width: 180px;
+      height: 180px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .orb {
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #1f3b64, #0a1426);
+      box-shadow: 0 0 30px rgba(0, 210, 255, 0.25), inset 0 0 25px rgba(0, 210, 255, 0.35);
+      border: 2px solid rgba(0, 210, 255, 0.5);
+      transition: all 0.25s ease;
+    }
+
+    .orb-wrap.listening .orb {
+      border-color: var(--accent);
+      box-shadow: 0 0 55px rgba(0, 210, 255, 0.65), inset 0 0 35px rgba(0, 210, 255, 0.6);
+      animation: pulse 1.8s infinite ease-in-out;
+    }
+
+    .orb-wrap.thinking .orb {
+      border-color: #a855f7;
+      box-shadow: 0 0 55px rgba(168, 85, 247, 0.65), inset 0 0 35px rgba(168, 85, 247, 0.6);
+      animation: spinPulse 1s infinite linear;
+    }
+
+    .orb-wrap.speaking .orb {
+      border-color: var(--accent-active);
+      box-shadow: 0 0 65px rgba(0, 255, 157, 0.7), inset 0 0 35px rgba(0, 255, 157, 0.6);
+      animation: pulse 0.9s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    @keyframes spinPulse {
+      0% { transform: scale(0.96) rotate(0deg); }
+      50% { transform: scale(1.04) rotate(180deg); }
+      100% { transform: scale(0.96) rotate(360deg); }
+    }
+
+    #status {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--accent);
+      min-height: 24px;
+    }
+
+    #transcript {
+      font-size: 0.95rem;
+      color: var(--muted);
+      min-height: 44px;
+      max-width: 90%;
+      line-height: 1.4;
+    }
+
+    #reply {
+      font-size: 1.05rem;
+      color: var(--text);
+      line-height: 1.5;
+      background: var(--surface);
+      padding: 14px 18px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.06);
+      width: 100%;
+      max-height: 160px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    footer {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 14px;
+      border-radius: 14px;
+      border: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      background: var(--accent);
+      color: #050a14;
+    }
+
+    .btn.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .btn.danger {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    /* Settings Modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal.open { display: flex; }
+
+    .modal-card {
+      background: var(--surface);
+      padding: 22px;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 400px;
+      border: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-card h2 { font-size: 1.15rem; }
+
+    label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    input, select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <span class="badge" id="wakeBadge">Wake word: "jarvis"</span>
+    <button class="icon-btn" id="openSettings">Settings</button>
+  </header>
+
+  <main>
+    <div class="orb-wrap" id="orb" title="Tap to speak">
+      <div class="orb"></div>
+    </div>
+    <div id="status">Tap Start to enable microphone</div>
+    <div id="transcript">Say your wake word, or tap the orb to talk directly.</div>
+    <div id="reply"></div>
+  </main>
+
+  <footer>
+    <button class="btn" id="toggleBtn">Start Listening</button>
+    <button class="btn secondary" id="stopSpeakBtn">Stop Voice</button>
+  </footer>
+
+  <!-- Settings Modal -->
+  <div class="modal" id="settingsModal">
+    <div class="modal-card">
+      <h2>Assistant Settings</h2>
+      <label>
+        AI Provider
+        <select id="providerInput">
+          <option value="groq">Groq Cloud (Free & Fast)</option>
+          <option value="gemini">Google Gemini (AI Studio)</option>
+        </select>
+      </label>
+      <label>
+        API Key (saved only in your browser)
+        <input type="password" id="apiKeyInput" placeholder="Paste your API key here" />
+      </label>
+      <label>
+        Wake Word (lowercase)
+        <input type="text" id="wakeWordInput" placeholder="jarvis" />
+      </label>
+      <div style="display:flex; gap:10px; margin-top:6px;">
+        <button class="btn" id="saveSettings">Save</button>
+        <button class="btn secondary" id="closeSettings">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---- DOM ----
+    const orb = document.getElementById('orb');
+    const statusEl = document.getElementById('status');
+    const transcriptEl = document.getElementById('transcript');
+    const replyEl = document.getElementById('reply');
+    const toggleBtn = document.getElementById('toggleBtn');
+    const stopSpeakBtn = document.getElementById('stopSpeakBtn');
+    const wakeBadge = document.getElementById('wakeBadge');
+
+    const modal = document.getElementById('settingsModal');
+    const openSettings = document.getElementById('openSettings');
+    const closeSettings = document.getElementById('closeSettings');
+    const saveSettings = document.getElementById('saveSettings');
+    const providerInput = document.getElementById('providerInput');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const wakeWordInput = document.getElementById('wakeWordInput');
+
+    // ---- Config in localStorage ----
+    let config = {
+      provider: localStorage.getItem('ai_provider') || 'groq',
+      apiKey: localStorage.getItem('ai_api_key') || '',
+      wakeWord: (localStorage.getItem('ai_wake_word') || 'jarvis').toLowerCase().trim()
+    };
+
+    function refreshBadge() {
+      wakeBadge.textContent = `Wake word: "${config.wakeWord}"`;
+    }
+    refreshBadge();
+
+    // ---- State ----
+    let recognition = null;
+    let isRunning = false;
+    let isSpeaking = false;
+    let isThinking = false;
+    let forceNextCommand = false; // true when user taps the orb
+    let wakeLock = null;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    function setVisualState(state, statusText) {
+      orb.className = 'orb-wrap ' + (state || '');
+      if (statusText) statusEl.textContent = statusText;
+    }
+
+    // ---- Screen Wake Lock ----
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (_) {}
+    }
+
+    // ---- Speech Synthesis (Voice Output) ----
+    function speak(text) {
+      window.speechSynthesis.cancel();
+      isSpeaking = true;
+      setVisualState('speaking', 'Speaking...');
+
+      // Pause mic while speaking so it doesn't hear itself
+      if (recognition && isRunning) {
+        try { recognition.stop(); } catch (_) {}
+      }
+
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 1.05;
+      utter.pitch = 1.0;
+
+      utter.onend = () => {
+        isSpeaking = false;
+        if (isRunning) startRecognitionLoop();
+        else setVisualState('', 'Paused');
+      };
+
+      utter.onerror = () => {
+        isSpeaking = false;
+        if (isRunning) startRecognitionLoop();
+      };
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    // ---- LLM Request (Groq or Gemini) ----
+    async function askAI(prompt) {
+      if (!config.apiKey) {
+        modal.classList.add('open');
+        return 'Please add your API key in settings first.';
+      }
+
+      isThinking = true;
+      setVisualState('thinking', 'Thinking...');
+
+      try {
+        if (config.provider === 'groq') {
+          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${config.apiKey}`
+            },
+            body: JSON.stringify({
+              model: 'llama-3.1-8b-instant',
+              messages: [
+                {
+                  role: 'system',
+                  content: 'You are a concise, friendly voice assistant like Alexa. Reply in 1 to 2 short spoken sentences with no markdown, asterisks, or emojis.'
+                },
+                { role: 'user', content: prompt }
+              ],
+              max_tokens: 150
+            })
+          });
+          const data = await res.json();
+          if (data.error) throw new Error(data.error.message);
+          return data.choices[0].message.content.trim();
+        } else {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${config.apiKey}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: 'You are a concise, friendly voice assistant like Alexa. Reply in 1 to 2 short spoken sentences with no markdown, asterisks, or emojis.' }]
+              },
+              contents: [{ parts: [{ text: prompt }] }]
+            })
+          });
+          const data = await res.json();
+          if (data.error) throw new Error(data.error.message);
+          return data.candidates[0].content.parts[0].text.trim();
+        }
+      } catch (err) {
+        return `Sorry, there was an error: ${err.message}`;
+      } finally {
+        isThinking = false;
+      }
+    }
+
+    // ---- Speech Recognition (Ears) ----
+    function initRecognition() {
+      if (!SpeechRecognition) {
+        statusEl.textContent = 'Browser does not support Speech Recognition (use Chrome).';
+        return null;
+      }
+
+      const rec = new SpeechRecognition();
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.lang = 'en-IN';
+
+      rec.onstart = () => {
+        if (!isSpeaking && !isThinking) {
+          setVisualState('listening', forceNextCommand ? 'Listening for command...' : `Waiting for "${config.wakeWord}"...`);
+        }
+      };
+
+      rec.onresult = async (event) => {
+        const last = event.results[event.results.length - 1];
+        const text = last[0].transcript.trim();
+        const lower = text.toLowerCase();
+
+        transcriptEl.textContent = `"${text}"`;
+
+        // Check if triggered by wake word OR manual orb tap
+        let query = null;
+        if (forceNextCommand) {
+          forceNextCommand = false;
+          query = text;
+        } else if (lower.includes(config.wakeWord)) {
+          const idx = lower.indexOf(config.wakeWord);
+          query = text.slice(idx + config.wakeWord.length).replace(/^[,.\s]+/, '').trim();
+          if (!query) {
+            forceNextCommand = true;
+            speak('Yes?');
+            return;
+          }
+        }
+
+        if (query) {
+          const answer = await askAI(query);
+          replyEl.style.display = 'block';
+          replyEl.textContent = answer;
+          speak(answer);
+        }
+      };
+
+      rec.onend = () => {
+        // Auto-restart continuous listening unless paused or speaking
+        if (isRunning && !isSpeaking && !isThinking) {
+          setTimeout(() => startRecognitionLoop(), 250);
+        }
+      };
+
+      rec.onerror = (e) => {
+        if (e.error === 'not-allowed') {
+          isRunning = false;
+          toggleBtn.textContent = 'Start Listening';
+          toggleBtn.className = 'btn';
+          setVisualState('', 'Microphone permission denied.');
+        }
+      };
+
+      return rec;
+    }
+
+    function startRecognitionLoop() {
+      if (!recognition) recognition = initRecognition();
+      if (!recognition) return;
+      try { recognition.start(); } catch (_) {}
+    }
+
+    // ---- Controls ----
+    toggleBtn.addEventListener('click', async () => {
+      if (!isRunning) {
+        if (!config.apiKey) {
+          modal.classList.add('open');
+          return;
+        }
+        isRunning = true;
+        toggleBtn.textContent = 'Stop Listening';
+        toggleBtn.className = 'btn danger';
+        await requestWakeLock();
+        startRecognitionLoop();
+      } else {
+        isRunning = false;
+        forceNextCommand = false;
+        toggleBtn.textContent = 'Start Listening';
+        toggleBtn.className = 'btn';
+        if (recognition) try { recognition.stop(); } catch (_) {}
+        window.speechSynthesis.cancel();
+        setVisualState('', 'Paused');
+      }
+    });
+
+    orb.addEventListener('click', () => {
+      if (!isRunning) {
+        forceNextCommand = true;
+        toggleBtn.click();
+      } else {
+        forceNextCommand = true;
+        setVisualState('listening', 'Listening for command...');
+      }
+    });
+
+    stopSpeakBtn.addEventListener('click', () => {
+      window.speechSynthesis.cancel();
+      isSpeaking = false;
+      if (isRunning) startRecognitionLoop();
+      else setVisualState('', 'Paused');
+    });
+
+    // Settings Modal
+    openSettings.addEventListener('click', () => {
+      providerInput.value = config.provider;
+      apiKeyInput.value = config.apiKey;
+      wakeWordInput.value = config.wakeWord;
+      modal.classList.add('open');
+    });
+
+    closeSettings.addEventListener('click', () => modal.classList.remove('open'));
+
+    saveSettings.addEventListener('click', () => {
+      config.provider = providerInput.value;
+      config.apiKey = apiKeyInput.value.trim();
+      config.wakeWord = (wakeWordInput.value.trim() || 'jarvis').toLowerCase();
+
+      localStorage.setItem('ai_provider', config.provider);
+      localStorage.setItem('ai_api_key', config.apiKey);
+      localStorage.setItem('ai_wake_word', config.wakeWord);
+
+      refreshBadge();
+      modal.classList.remove('open');
+      statusEl.textContent = 'Saved! Tap Start Listening.';
+    });
+  </script>
+</body>
+</html>
