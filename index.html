@@ -271,8 +271,8 @@
       </label>
       <label>
         Groq Model ID
-        <input type="text" id="groqModelInput" placeholder="openai/gpt-oss-20b" />
-        <span class="hint">Defaults to openai/gpt-oss-20b. Also supports openai/gpt-oss-120b or qwen/qwen3.8-27b.</span>
+        <input type="text" id="groqModelInput" placeholder="openai/gpt-oss-120b" />
+        <span class="hint">Defaults to openai/gpt-oss-120b. Also supports openai/gpt-oss-20b or qwen/qwen3.8-27b.</span>
       </label>
       <label>
         API Key (saved only in your browser)
@@ -291,7 +291,7 @@
   </div>
 
   <script>
-    const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b'; //
+    const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
 
     const orb = document.getElementById('orb');
     const statusEl = document.getElementById('status');
@@ -315,7 +315,7 @@
     const savedModel = localStorage.getItem('ai_groq_model') || DEFAULT_GROQ_MODEL;
     let config = {
       provider: savedProvider,
-      groqModel: savedModel === 'llama-3.1-8b-instant' ? DEFAULT_GROQ_MODEL : savedModel,
+      groqModel: (savedModel === 'llama-3.1-8b-instant' || savedModel === 'openai/gpt-oss-20b') ? DEFAULT_GROQ_MODEL : savedModel,
       apiKey: localStorage.getItem('ai_api_key') || '',
       wakeWord: (localStorage.getItem('ai_wake_word') || 'jarvis').toLowerCase().trim()
     };
